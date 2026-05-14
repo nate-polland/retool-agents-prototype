@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retool Agents — Prototype</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap');
+  * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+  body { overflow: hidden; }
+
+  /* Retool nav bar */
+  .retool-nav { background: #1a1a2e; height: 48px; }
+  .nav-tab {
+    color: rgba(255,255,255,0.6); font-size: 13px; font-weight: 500;
+    padding: 0 12px; height: 48px; display: flex; align-items: center;
+    cursor: default; transition: color 0.15s;
+  }
+  .nav-tab:hover { color: rgba(255,255,255,0.85); }
+  .nav-tab.active { color: #fff; box-shadow: inset 0 -2px 0 #fff; }
+  .beta-badge {
+    background: #e0f2fe; color: #0369a1; font-size: 10px; font-weight: 600;
+    padding: 1px 6px; border-radius: 4px; margin-left: 5px;
+  }
+  .book-demo-btn {
+    background: #4f46e5; color: #fff; font-size: 12px; font-weight: 500;
+    padding: 6px 14px; border-radius: 6px; cursor: default;
+  }
+
+  /* Sidebar */
+  .sidebar { width: 220px; min-width: 220px; border-right: 1px solid #e5e7eb; background: #fff; }
+  .sidebar-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 16px;
+    font-size: 13px; color: #374151; cursor: default; border-radius: 6px; margin: 1px 8px;
+  }
+  .sidebar-item:hover { background: #f3f4f6; }
+  .sidebar-item.active { background: #ede9fe; color: #4f46e5; }
+  .sidebar-item svg { width: 16px; height: 16px; opacity: 0.6; }
+  .sidebar-section {
+    font-size: 11px; font-weight: 600; color: #9ca3af;
+    text-transform: uppercase; letter-spacing: 0.05em; padding: 16px 16px 4px;
+  }
+
+  /* Chat bubbles */
+  .msg-user {
+    background: #f3f4f6; border-radius: 16px 16px 4px 16px;
+    max-width: 75%; margin-left: auto;
+  }
+  .msg-agent {
+    background: #fff; border: 1px solid #e5e7eb;
+    border-radius: 16px 16px 16px 4px; max-width: 80%;
+  }
+
+  /* Prompt chips */
+  .prompt-chip {
+    border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 16px;
+    font-size: 13px; color: #374151; cursor: pointer; transition: all 0.15s;
+    text-align: left; background: #fff;
+  }
+  .prompt-chip:hover { border-color: #a78bfa; background: #faf5ff; }
+
+  /* Blueprint card */
+  .blueprint-card { border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
+  .blueprint-header {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    padding: 16px 20px; color: #fff;
+  }
+  .blueprint-row {
+    display: flex; padding: 12px 20px; border-bottom: 1px solid #f3f4f6; font-size: 13px;
+  }
+  .blueprint-row:last-child { border-bottom: none; }
+  .blueprint-label { color: #6b7280; width: 120px; flex-shrink: 0; font-weight: 500; }
+  .blueprint-value { color: #111827; }
+
+  /* Source tags */
+  .source-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #f3f4f6; border-radius: 6px; padding: 3px 8px;
+    font-size: 12px; color: #374151; margin: 2px;
+  }
+  .source-tag.added { background: #d1fae5; color: #065f46; font-weight: 500; }
+
+  /* Logo icons */
+  .logo-slack {
+    width: 14px; height: 14px; display: inline-block; flex-shrink: 0;
+    background: url("slack-logo.png") no-repeat center / contain;
+  }
+  .logo-jira {
+    width: 14px; height: 14px; display: inline-block; flex-shrink: 0;
+    background: url("jira-logo.png") no-repeat center / contain;
+  }
+
+  /* Screen management */
+  .screen { display: none !important; }
+  .screen.active { display: flex !important; flex-direction: column; }
+
+  /* Step indicator */
+  .step-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #d1d5db; transition: all 0.2s;
+  }
+  .step-dot.active { background: #4f46e5; width: 24px; border-radius: 4px; }
+  .step-dot.done { background: #a78bfa; }
+
+  /* Chat input bar */
+  .chat-input-bar {
+    border-top: 1px solid #e5e7eb; background: #fff;
+    padding: 12px 24px; flex-shrink: 0;
+  }
+  .chat-input-wrap { max-width: 672px; margin: 0 auto; position: relative; }
+  .chat-input {
+    width: 100%; padding: 10px 48px 10px 16px;
+    border: 1px solid #e5e7eb; border-radius: 12px;
+    font-size: 13px; color: #111827; outline: none; transition: border-color 0.15s;
+  }
+  .chat-input:focus { border-color: #a78bfa; box-shadow: 0 0 0 2px rgba(167,139,250,0.15); }
+  .chat-input::placeholder { color: #9ca3af; }
+  .chat-send {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    background: #4f46e5; color: #fff; border: none; border-radius: 8px;
+    width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .chat-send:hover { background: #4338ca; }
+
+  /* Deploy button */
+  .deploy-btn {
+    background: #4f46e5; color: #fff; font-weight: 600; font-size: 14px;
+    padding: 10px 28px; border-radius: 8px; border: none; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .deploy-btn:hover { background: #4338ca; }
+
+  .edit-link {
+    color: #6b7280; font-size: 13px; text-decoration: underline;
+    text-underline-offset: 2px; cursor: pointer;
+  }
+  .edit-link:hover { color: #4f46e5; }
+
+  /* Meeting card */
+  .meeting-card {
+    border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 14px;
+    display: flex; align-items: center; gap: 12px; font-size: 13px;
+  }
+  .meeting-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+  }
+
+  /* Scrollable chat area */
+  .chat-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+
+  /* ============ GMAIL MOCKUP ============ */
+  .gmail-shell { background: #f6f8fc; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .gmail-header {
+    background: #fff; height: 56px; display: flex; align-items: center;
+    padding: 0 16px; border-bottom: 1px solid #e5e7eb; flex-shrink: 0;
+  }
+  .gmail-logo {
+    font-family: 'Google Sans', 'Product Sans', sans-serif;
+    font-size: 22px; font-weight: 500; color: #5f6368; margin-right: 24px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .gmail-logo-m { font-weight: 700; }
+  .gmail-logo-m span:nth-child(1) { color: #4285f4; }
+  .gmail-logo-m span:nth-child(2) { color: #ea4335; }
+  .gmail-logo-m span:nth-child(3) { color: #fbbc05; }
+  .gmail-logo-m span:nth-child(4) { color: #34a853; }
+  .gmail-logo-m span:nth-child(5) { color: #ea4335; }
+  .gmail-logo-m span:nth-child(6) { color: #4285f4; }
+  .gmail-search {
+    flex: 1; max-width: 600px; background: #eaf1fb; border: none;
+    border-radius: 28px; padding: 10px 20px; font-size: 14px;
+    color: #202124; outline: none;
+  }
+  .gmail-search::placeholder { color: #5f6368; }
+  .gmail-body { display: flex; flex: 1; min-height: 0; }
+  .gmail-sidebar-g {
+    width: 200px; padding: 8px 0; background: #fff; flex-shrink: 0;
+    border-right: 1px solid #f0f0f0; overflow-y: auto;
+  }
+  .gmail-compose-btn {
+    margin: 8px 12px 12px; padding: 14px 24px; border-radius: 16px;
+    background: #c2e7ff; color: #001d35; font-size: 14px; font-weight: 500;
+    border: none; cursor: default; display: flex; align-items: center; gap: 10px;
+  }
+  .gmail-nav-item {
+    padding: 4px 12px 4px 24px; font-size: 13px; color: #444746;
+    height: 32px; display: flex; align-items: center; justify-content: space-between;
+    cursor: default; border-radius: 0 16px 16px 0; margin-right: 12px;
+  }
+  .gmail-nav-item.active {
+    background: #d3e3fd; color: #001d35; font-weight: 600;
+  }
+  .gmail-nav-count { font-size: 11px; color: #444746; }
+  .gmail-main {
+    flex: 1; overflow-y: auto; min-height: 0; padding: 0;
+  }
+
+  /* Gmail email view */
+  .gmail-email-toolbar {
+    display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+    border-bottom: 1px solid #e5e7eb; background: #fff; flex-shrink: 0;
+  }
+  .gmail-toolbar-btn {
+    width: 32px; height: 32px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; color: #5f6368; cursor: default;
+  }
+  .gmail-toolbar-btn:hover { background: #f1f3f4; }
+  .gmail-email-subject {
+    padding: 16px 60px 8px; font-size: 20px; color: #202124; font-weight: 400;
+    background: #fff;
+  }
+  .gmail-email-meta {
+    display: flex; align-items: center; gap: 12px; padding: 12px 60px;
+    background: #fff;
+  }
+  .gmail-avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 600; color: #fff; flex-shrink: 0;
+  }
+  .gmail-email-body {
+    padding: 16px 60px 32px 60px; background: #fff; margin: 0;
+  }
+  .gmail-email-body-inner {
+    max-width: 640px;
+  }
+</style>
+</head>
+<body class="bg-gray-50 h-screen flex flex-col">
+
+<!-- ========== NAV BAR ========== -->
+<nav class="retool-nav flex items-center px-4 shrink-0" id="retool-nav">
+  <div class="flex items-center mr-8">
+    <svg width="23" height="24" viewBox="0 0 58 61" fill="#fff" xmlns="http://www.w3.org/2000/svg">
+      <path d="M38.496 3.01a2.85 2.85 0 0 0-2.85-2.85H3.35A2.85 2.85 0 0 0 .5 3.01v13.3a2.85 2.85 0 0 0 2.85 2.85h32.297a2.85 2.85 0 0 1 2.85 2.85v3.799a2.85 2.85 0 0 1-2.85 2.85H14.749a2.85 2.85 0 0 0-2.85 2.85v13.298a2.85 2.85 0 0 0 2.85 2.85h20.898a2.85 2.85 0 0 1 2.85 2.85v7.599a2.85 2.85 0 0 0 2.849 2.85h13.299a2.85 2.85 0 0 0 2.85-2.85v-13.3a2.85 2.85 0 0 0-2.85-2.85H41.346a2.85 2.85 0 0 1-2.85-2.85v-3.799a2.85 2.85 0 0 1 2.85-2.85h13.299a2.85 2.85 0 0 0 2.85-2.85V16.31a2.85 2.85 0 0 0-2.85-2.85H41.346a2.85 2.85 0 0 1-2.85-2.85z"/>
+    </svg>
+    <span class="text-white font-semibold text-sm ml-2">Retool</span>
+  </div>
+  <div class="flex items-center">
+    <div class="nav-tab">Apps</div>
+    <div class="nav-tab">Resources</div>
+    <div class="nav-tab">Database</div>
+    <div class="nav-tab">Query Library</div>
+    <div class="nav-tab">Workflows</div>
+    <div class="nav-tab active">Agents<span class="beta-badge">Beta</span></div>
+  </div>
+  <div class="ml-auto flex items-center gap-3">
+    <div class="book-demo-btn">Book a demo</div>
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="rgba(255,255,255,0.6)" stroke-width="2" class="cursor-default"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+    <div class="flex items-center gap-1 cursor-default">
+      <div class="w-7 h-7 rounded-full bg-purple-400 flex items-center justify-center text-white text-xs font-semibold">N</div>
+      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="rgba(255,255,255,0.5)" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+    </div>
+  </div>
+</nav>
+
+<!-- ========== BODY ========== -->
+<div class="flex flex-1 min-h-0" id="app-body">
+
+  <!-- Sidebar -->
+  <div class="sidebar flex flex-col py-2 shrink-0" id="retool-sidebar">
+    <div class="sidebar-item active">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1"/></svg>
+      Home
+    </div>
+    <div class="sidebar-item">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6m6 0h6m-6 0V9a2 2 0 012-2h2a2 2 0 012 2v10m6 0v-4a2 2 0 00-2-2h-2a2 2 0 00-2 2v4"/></svg>
+      Monitor
+    </div>
+    <div class="sidebar-item">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+      Templates
+    </div>
+    <div class="sidebar-item">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+      New Agent
+    </div>
+    <div class="sidebar-section">Recents</div>
+    <div class="px-4 text-xs text-gray-400 italic" id="recents-empty">No recents</div>
+    <div class="sidebar-item" id="recents-agent" style="display:none;">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      Daily Project Digest
+    </div>
+    <div class="mt-auto px-4 pb-3">
+      <div class="text-xs text-gray-400 flex items-center gap-1 cursor-default">
+        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+        Hide sidebar
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== MAIN CONTENT ========== -->
+  <div class="flex-1 flex flex-col min-h-0" id="main-content">
+
+    <!-- Step indicator -->
+    <div class="flex items-center justify-center gap-2 py-3 border-b border-gray-100 bg-white shrink-0" id="step-bar">
+      <div class="step-dot active" data-step="0"></div>
+      <div class="step-dot" data-step="1"></div>
+      <div class="step-dot" data-step="2"></div>
+      <div class="step-dot" data-step="3"></div>
+      <div class="step-dot" data-step="4"></div>
+      <div class="step-dot" data-step="5"></div>
+    </div>
+
+    <!-- ===== SCREEN 0: LANDING ===== -->
+    <div class="screen active flex-1 min-h-0" id="screen-0">
+      <div class="flex-1 flex items-center justify-center px-8">
+        <div class="max-w-xl w-full text-center">
+          <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto mb-4" width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="#a78bfa" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          <h1 class="text-2xl font-semibold text-gray-900 mb-2">What problem would you like to solve?</h1>
+          <p class="text-sm text-gray-500 mb-8">Describe what you need in plain language. We'll figure out the right agent together.</p>
+          <div class="relative mb-6">
+            <input type="text" class="w-full px-5 py-4 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 shadow-sm" placeholder="e.g. I spend too much time in standups and miss the important updates..." id="problem-input"/>
+            <button class="absolute right-3 top-1/2 -translate-y-1/2 bg-indigo-600 text-white rounded-lg p-2 hover:bg-indigo-700 transition" onclick="goToScreen(1)">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-left">
+            <button class="prompt-chip" onclick="selectChip(this)">
+              <span class="text-base mb-1 block">&#128221;</span>
+              <span class="font-medium text-gray-800">Automate my standups</span><br>
+              <span class="text-xs text-gray-500">Get daily project digests without sitting in meetings</span>
+            </button>
+            <button class="prompt-chip" onclick="selectChip(this)">
+              <span class="text-base mb-1 block">&#128200;</span>
+              <span class="font-medium text-gray-800">Alert me when deals stall</span><br>
+              <span class="text-xs text-gray-500">Monitor pipeline and flag deals that haven't moved</span>
+            </button>
+            <button class="prompt-chip" onclick="selectChip(this)">
+              <span class="text-base mb-1 block">&#128230;</span>
+              <span class="font-medium text-gray-800">Track shipment delays</span><br>
+              <span class="text-xs text-gray-500">Get alerts when shipments miss expected delivery windows</span>
+            </button>
+            <button class="prompt-chip" onclick="selectChip(this)">
+              <span class="text-base mb-1 block">&#9989;</span>
+              <span class="font-medium text-gray-800">Route approval requests</span><br>
+              <span class="text-xs text-gray-500">Automatically route requests to the right approver</span>
+            </button>
+          </div>
+          <div class="mt-6"><span class="edit-link text-xs">Or browse templates &rarr;</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SCREEN 1: REFRAME ===== -->
+    <div class="screen flex-1 min-h-0" id="screen-1">
+      <div class="chat-scroll px-6 py-6">
+        <div class="max-w-2xl mx-auto space-y-4">
+          <div class="flex justify-end">
+            <div class="msg-user px-4 py-3 text-sm text-gray-800">I'm leading three different projects, they all have daily standups. That's 45 minutes out of every day. Not only is it a huge time suck, but I often tune out and miss the important stuff.</div>
+          </div>
+          <div class="flex justify-start">
+            <div class="msg-agent px-4 py-3">
+              <p class="text-sm text-gray-800 mb-3">That's a great use case for automation. Let me make sure I understand the core need:</p>
+              <div class="bg-indigo-50 border border-indigo-100 rounded-lg px-4 py-3 mb-3">
+                <p class="text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-1">What you need</p>
+                <p class="text-sm text-gray-800">Daily updates on what's happening across your projects &mdash; blockers, decisions, and action items that need you &mdash; delivered before your day starts, without sitting in meetings.</p>
+              </div>
+              <p class="text-sm text-gray-700">Does that sound right?</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-bar">
+        <div class="chat-input-wrap">
+          <input type="text" class="chat-input" placeholder="Type a message..." value="yes that's exactly right" />
+          <button class="chat-send" onclick="goToScreen(2)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SCREEN 2: PROJECT DISCOVERY ===== -->
+    <div class="screen flex-1 min-h-0" id="screen-2">
+      <div class="chat-scroll px-6 py-6">
+        <div class="max-w-2xl mx-auto space-y-4">
+          <div class="text-center"><span class="text-xs text-gray-400 bg-gray-100 px-3 py-1 rounded-full">Earlier &middot; standup automation</span></div>
+          <div class="flex justify-end"><div class="msg-user px-4 py-3 text-sm text-gray-800">yes that's exactly right</div></div>
+          <div class="flex justify-start">
+            <div class="msg-agent px-4 py-3">
+              <p class="text-sm text-gray-800 mb-3">Great. I looked at your calendar and found four recurring meetings that look like standups. You mentioned three projects &mdash; can you confirm which of these are yours?</p>
+              <div class="space-y-2 mb-3">
+                <div class="meeting-card">
+                  <div class="meeting-icon bg-blue-50 text-blue-600">&#128197;</div>
+                  <div class="flex-1">
+                    <div class="font-medium text-gray-800">Project Atlas Standup</div>
+                    <div class="text-xs text-gray-500">Mon&ndash;Fri, 9:00 AM &middot; 15 min</div>
+                  </div>
+                </div>
+                <div class="meeting-card">
+                  <div class="meeting-icon bg-green-50 text-green-600">&#128197;</div>
+                  <div class="flex-1">
+                    <div class="font-medium text-gray-800">Beacon Daily Sync</div>
+                    <div class="text-xs text-gray-500">Tue/Thu, 10:00 AM &middot; 15 min</div>
+                  </div>
+                </div>
+                <div class="meeting-card">
+                  <div class="meeting-icon bg-amber-50 text-amber-600">&#128197;</div>
+                  <div class="flex-1">
+                    <div class="font-medium text-gray-800">Cross-Functional Sync</div>
+                    <div class="text-xs text-gray-500">Wed, 2:00 PM &middot; 30 min</div>
+                  </div>
+                </div>
+                <div class="meeting-card">
+                  <div class="meeting-icon bg-purple-50 text-purple-600">&#128197;</div>
+                  <div class="flex-1">
+                    <div class="font-medium text-gray-800">Project Comet Standup</div>
+                    <div class="text-xs text-gray-500">Mon&ndash;Fri, 9:30 AM &middot; 15 min</div>
+                  </div>
+                </div>
+              </div>
+              <p class="text-sm text-gray-700">Do these all look right, or is one of these not a project standup?</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-bar">
+        <div class="chat-input-wrap">
+          <input type="text" class="chat-input" placeholder="Type a message..." value="the cross-functional sync is a meeting I join periodically, not a project I'm leading" />
+          <button class="chat-send" onclick="goToScreen(3)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SCREEN 3: SOURCE DISCOVERY ===== -->
+    <div class="screen flex-1 min-h-0" id="screen-3">
+      <div class="chat-scroll px-6 py-6">
+        <div class="max-w-2xl mx-auto space-y-4">
+          <div class="text-center"><span class="text-xs text-gray-400 bg-gray-100 px-3 py-1 rounded-full">Earlier &middot; confirmed 3 projects: Atlas, Beacon, Comet</span></div>
+          <div class="flex justify-end"><div class="msg-user px-4 py-3 text-sm text-gray-800">the cross-functional sync is a meeting I join periodically, not a project I'm leading</div></div>
+          <div class="flex justify-start">
+            <div class="msg-agent px-4 py-3">
+              <p class="text-sm text-gray-800 mb-3">Got it &mdash; I'll drop that one. So we're focused on <strong>Atlas</strong>, <strong>Beacon</strong>, and <strong>Comet</strong>. I found these Slack channels and Jira boards for each. Do they look right?</p>
+              <div class="space-y-3 mb-3">
+                <div class="border border-gray-200 rounded-lg p-3">
+                  <div class="text-sm font-semibold text-gray-800 mb-2">Project Atlas</div>
+                  <div class="flex flex-wrap gap-1">
+                    <span class="source-tag"><span class="logo-slack"></span> #project-atlas</span>
+                    <span class="source-tag"><span class="logo-jira"></span> ATLAS board</span>
+                    <span class="source-tag">&#128197; Standup transcripts</span>
+                  </div>
+                </div>
+                <div class="border border-gray-200 rounded-lg p-3">
+                  <div class="text-sm font-semibold text-gray-800 mb-2">Project Beacon</div>
+                  <div class="flex flex-wrap gap-1">
+                    <span class="source-tag"><span class="logo-slack"></span> #beacon-standup</span>
+                    <span class="source-tag"><span class="logo-jira"></span> BEACON board</span>
+                    <span class="source-tag">&#128197; Standup transcripts</span>
+                  </div>
+                </div>
+                <div class="border border-gray-200 rounded-lg p-3" id="comet-sources">
+                  <div class="text-sm font-semibold text-gray-800 mb-2">Project Comet</div>
+                  <div class="flex flex-wrap gap-1" id="comet-tags">
+                    <span class="source-tag"><span class="logo-slack"></span> #comet-eng</span>
+                    <span class="source-tag"><span class="logo-jira"></span> COMET board</span>
+                    <span class="source-tag">&#128197; Standup transcripts</span>
+                  </div>
+                </div>
+              </div>
+              <p class="text-sm text-gray-700">Anything missing or wrong?</p>
+            </div>
+          </div>
+          <div id="source-correction" style="display:none;">
+            <div class="flex justify-end mb-4">
+              <div class="msg-user px-4 py-3 text-sm text-gray-800">we're missing the #project-atlas-eng channel</div>
+            </div>
+            <div class="flex justify-start">
+              <div class="msg-agent px-4 py-3">
+                <p class="text-sm text-gray-800">Added <strong>#project-atlas-eng</strong> to Atlas. Everything else look good? If so, I'll build your agent.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-bar">
+        <div class="chat-input-wrap">
+          <input type="text" class="chat-input" placeholder="Type a message..." id="source-input" value="we're missing the #project-atlas-eng channel" />
+          <button class="chat-send" onclick="handleSourceCorrection()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SCREEN 4: BLUEPRINT ===== -->
+    <div class="screen flex-1 min-h-0" id="screen-4">
+      <div class="chat-scroll px-6 py-6">
+        <div class="max-w-2xl mx-auto space-y-5">
+          <div class="flex justify-start">
+            <div class="msg-agent px-4 py-3">
+              <p class="text-sm text-gray-800">Here's your agent. Review the details and deploy when you're ready.</p>
+            </div>
+          </div>
+          <div class="blueprint-card">
+            <div class="blueprint-header">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center text-xl">&#9889;</div>
+                <div>
+                  <h2 class="text-lg font-semibold">Daily Project Digest</h2>
+                  <p class="text-sm text-indigo-100">Agent &middot; runs every weekday at 8:00 AM</p>
+                </div>
+              </div>
+            </div>
+            <div class="bg-white">
+              <div class="blueprint-row">
+                <div class="blueprint-label">Schedule</div>
+                <div class="blueprint-value">Mon&ndash;Fri, 8:00 AM (your timezone)</div>
+              </div>
+              <div class="blueprint-row">
+                <div class="blueprint-label">Sources</div>
+                <div class="blueprint-value">
+                  <div class="flex flex-wrap gap-1">
+                    <span class="source-tag"><span class="logo-slack"></span> #project-atlas</span>
+                    <span class="source-tag"><span class="logo-slack"></span> #project-atlas-eng</span>
+                    <span class="source-tag"><span class="logo-slack"></span> #beacon-standup</span>
+                    <span class="source-tag"><span class="logo-slack"></span> #comet-eng</span>
+                    <span class="source-tag"><span class="logo-jira"></span> 3 Jira boards</span>
+                    <span class="source-tag">&#128197; Standup transcripts</span>
+                  </div>
+                </div>
+              </div>
+              <div class="blueprint-row">
+                <div class="blueprint-label">Delivers to</div>
+                <div class="blueprint-value">Email &middot; every weekday morning</div>
+              </div>
+              <div class="blueprint-row">
+                <div class="blueprint-label">What's included</div>
+                <div class="blueprint-value">
+                  <ul class="text-sm space-y-1">
+                    <li class="flex items-start gap-2"><span class="text-indigo-500 mt-0.5">&#9679;</span> New blockers or escalations across all 3 projects</li>
+                    <li class="flex items-start gap-2"><span class="text-indigo-500 mt-0.5">&#9679;</span> Decisions made since your last digest</li>
+                    <li class="flex items-start gap-2"><span class="text-indigo-500 mt-0.5">&#9679;</span> Action items assigned to you or awaiting your input</li>
+                    <li class="flex items-start gap-2"><span class="text-indigo-500 mt-0.5">&#9679;</span> Summary of what shipped or merged</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="blueprint-row items-center">
+                <div class="blueprint-label">Powered by</div>
+                <div class="blueprint-value flex items-center gap-2">
+                  <span class="text-xs bg-gray-100 px-2 py-1 rounded">Retool Workflow</span>
+                  <span class="text-xs text-gray-400">&middot;</span>
+                  <span class="text-xs bg-gray-100 px-2 py-1 rounded">Anthropic</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="edit-link">Edit in Workflows &rarr;</span>
+            <button class="deploy-btn" onclick="deployAgent()">Deploy Agent</button>
+          </div>
+
+          <div id="deploy-success" style="display:none;">
+            <div class="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
+              <div class="text-2xl mb-2">&#10003;</div>
+              <p class="text-sm font-semibold text-green-800">Agent deployed</p>
+              <p class="text-xs text-green-600 mt-1">Your first Daily Project Digest will arrive tomorrow at 8:00 AM.</p>
+            </div>
+            <div class="mt-4 text-center">
+              <button class="text-sm text-indigo-600 font-medium hover:text-indigo-800 cursor-pointer underline underline-offset-2" onclick="goToScreen(5)">Preview what you'll receive &rarr;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-bar">
+        <div class="chat-input-wrap">
+          <input type="text" class="chat-input" placeholder="Ask a question or describe another problem..." />
+          <button class="chat-send">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SCREEN 5: GMAIL INBOX ===== -->
+    <div class="screen flex-1 min-h-0" id="screen-5">
+      <div class="gmail-shell">
+        <!-- Gmail header -->
+        <div class="gmail-header">
+          <div class="gmail-logo">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg>
+            <span class="gmail-logo-m"><span>G</span><span>m</span><span>a</span><span>i</span><span>l</span></span>
+          </div>
+          <input type="text" class="gmail-search" placeholder="Search mail" />
+          <div class="ml-auto flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-purple-400 flex items-center justify-center text-white text-xs font-semibold">N</div>
+          </div>
+        </div>
+
+        <div class="gmail-body">
+          <!-- Gmail sidebar -->
+          <div class="gmail-sidebar-g">
+            <button class="gmail-compose-btn">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              Compose
+            </button>
+            <div class="gmail-nav-item active">
+              <span>Inbox</span>
+              <span class="gmail-nav-count font-semibold">22,282</span>
+            </div>
+            <div class="gmail-nav-item"><span>Starred</span></div>
+            <div class="gmail-nav-item"><span>Snoozed</span></div>
+            <div class="gmail-nav-item"><span>Sent</span></div>
+            <div class="gmail-nav-item">
+              <span>Drafts</span>
+              <span class="gmail-nav-count">74</span>
+            </div>
+          </div>
+
+          <!-- Gmail main — open email -->
+          <div class="gmail-main flex flex-col">
+            <div class="gmail-email-toolbar">
+              <div class="gmail-toolbar-btn" onclick="goToScreen(4)">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+              </div>
+              <div class="gmail-toolbar-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8"/></svg>
+              </div>
+              <div class="gmail-toolbar-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto bg-white">
+              <div class="gmail-email-subject">Your Project Digest &mdash; Tuesday, May 13</div>
+
+              <div class="gmail-email-meta">
+                <div class="gmail-avatar" style="background: linear-gradient(135deg, #4f46e5, #7c3aed);">&#9889;</div>
+                <div class="flex-1">
+                  <div class="flex items-baseline gap-2">
+                    <span class="text-sm font-semibold text-gray-900">Daily Project Digest</span>
+                    <span class="text-xs text-gray-500">&lt;digest@retool.yourco.com&gt;</span>
+                  </div>
+                  <div class="text-xs text-gray-500">to me</div>
+                </div>
+                <div class="text-xs text-gray-500">8:00 AM (0 minutes ago)</div>
+              </div>
+
+              <div class="gmail-email-body">
+                <div class="gmail-email-body-inner text-[13px] text-gray-800 leading-relaxed space-y-5">
+                  <p>Good morning. Here's what happened across your three projects since yesterday.</p>
+
+                  <!-- Atlas -->
+                  <div>
+                    <p class="font-semibold text-gray-900 mb-2 text-sm">Project Atlas</p>
+                    <div class="mb-2.5">
+                      <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">FYI</p>
+                      <ul class="space-y-1 text-gray-700 list-none pl-0">
+                        <li>Auth service migration blocked on infra &mdash; Sarah escalated to VP Eng</li>
+                        <li>Team agreed to defer v2 API to Q3; shipping v1.5 patch instead</li>
+                        <li>Search indexing pipeline deployed to prod</li>
+                      </ul>
+                    </div>
+                    <div>
+                      <p class="text-[11px] font-semibold text-indigo-500 uppercase tracking-wider mb-1.5">For your review</p>
+                      <ul class="space-y-1 text-gray-700 list-none pl-0">
+                        <li>PR #847 (billing flow) &mdash; waiting since Monday <span class="text-indigo-500 cursor-pointer">&rarr;</span></li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <hr class="border-gray-100">
+
+                  <!-- Beacon -->
+                  <div>
+                    <p class="font-semibold text-gray-900 mb-2 text-sm">Project Beacon</p>
+                    <div>
+                      <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">FYI</p>
+                      <ul class="space-y-1 text-gray-700 list-none pl-0">
+                        <li>Launch moved from May 20 to May 27 for QA feedback</li>
+                        <li>3 tickets closed (BEACON-412, 415, 418)</li>
+                        <li>No new blockers</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <hr class="border-gray-100">
+
+                  <!-- Comet -->
+                  <div>
+                    <p class="font-semibold text-gray-900 mb-2 text-sm">Project Comet</p>
+                    <div>
+                      <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">FYI</p>
+                      <ul class="space-y-1 text-gray-700 list-none pl-0">
+                        <li>Data pipeline failing since yesterday 4 PM &mdash; Jake investigating</li>
+                        <li>Design review for new dashboard scheduled tomorrow</li>
+                        <li>CSV export feature merged</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-gray-100 pt-3 text-xs text-gray-400">
+                    Sources: 4 Slack channels &middot; 3 Jira boards &middot; 3 standup transcripts<br>
+                    <span class="text-indigo-500 cursor-pointer">View agent in Retool</span> &middot; <span class="text-gray-400 cursor-pointer">Edit sources</span> &middot; <span class="text-gray-400 cursor-pointer">Unsubscribe</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end main content -->
+</div><!-- end body -->
+
+<!-- Nav hint -->
+<div class="fixed bottom-4 right-4 bg-gray-900 text-white text-xs px-3 py-2 rounded-lg shadow-lg opacity-80">
+  Click <span class="font-mono bg-gray-700 px-1 rounded">&#8594;</span> to advance &middot; Screen <span id="screen-num">1</span>/6
+</div>
+
+<script>
+let currentScreen = 0;
+let sourceCorrected = false;
+
+function goToScreen(n) {
+  document.getElementById(`screen-${currentScreen}`).classList.remove('active');
+  document.getElementById(`screen-${n}`).classList.add('active');
+
+  // Update step dots
+  document.querySelectorAll('.step-dot').forEach((dot, i) => {
+    dot.classList.remove('active', 'done');
+    if (i < n) dot.classList.add('done');
+    if (i === n) dot.classList.add('active');
+  });
+
+  // Show recents on blueprint+ screens
+  if (n >= 4) {
+    document.getElementById('recents-empty').style.display = 'none';
+    document.getElementById('recents-agent').style.display = 'flex';
+  }
+
+  // Gmail screen: hide Retool sidebar, show full width
+  if (n === 5) {
+    document.getElementById('retool-sidebar').style.display = 'none';
+    document.getElementById('step-bar').style.display = 'none';
+  } else {
+    document.getElementById('retool-sidebar').style.display = '';
+    document.getElementById('step-bar').style.display = '';
+  }
+
+  currentScreen = n;
+  document.getElementById('screen-num').textContent = n + 1;
+
+  const scroll = document.querySelector(`#screen-${n} .chat-scroll`);
+  if (scroll) scroll.scrollTop = scroll.scrollHeight;
+}
+
+function selectChip(el) {
+  const input = document.getElementById('problem-input');
+  input.value = el.querySelector('.font-medium').textContent;
+  input.focus();
+  setTimeout(() => goToScreen(1), 400);
+}
+
+function handleSourceCorrection() {
+  if (!sourceCorrected) {
+    document.getElementById('source-correction').style.display = 'block';
+    // Add new tag to Atlas
+    const atlasCard = document.querySelectorAll('#screen-3 .border.border-gray-200')[0];
+    const tagsWrap = atlasCard.querySelector('.flex.flex-wrap');
+    const newTag = document.createElement('span');
+    newTag.className = 'source-tag added';
+    newTag.innerHTML = '<span class="logo-slack"></span> #project-atlas-eng';
+    tagsWrap.insertBefore(newTag, tagsWrap.children[1]);
+    document.getElementById('source-input').value = 'looks good, build it';
+    sourceCorrected = true;
+    const scroll = document.querySelector('#screen-3 .chat-scroll');
+    scroll.scrollTop = scroll.scrollHeight;
+  } else {
+    goToScreen(4);
+  }
+}
+
+function deployAgent() {
+  document.getElementById('deploy-success').style.display = 'block';
+  const scroll = document.querySelector('#screen-4 .chat-scroll');
+  scroll.scrollTop = scroll.scrollHeight;
+}
+</script>
+</body>
+</html>
